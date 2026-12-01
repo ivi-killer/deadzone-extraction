@@ -2,7 +2,6 @@ name: Android build
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,41 +17,24 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
 
-      - name: Extract Android project
-        run: unzip -q DeadzoneExtractionAndroid_Project.zip -d android-project
-
-      - name: Build debug APK
+      - name: Extract and Build APK
         shell: bash
         run: |
-          set -euo pipefail
-          gradle_wrapper="$(find android-project -type f -name gradlew -print -quit)"
-          if [[ -z "$gradle_wrapper" ]]; then
-            echo "Could not find gradlew in the extracted project." >&2
-            exit 1
-          fi
-
-          project_dir="$(dirname "$gradle_wrapper")"
-          chmod +x "$gradle_wrapper"
-          (cd "$project_dir" && ./gradlew --no-daemon assembleDebug)
-
-          apk="$(find "$project_dir" -type f -path '*/build/outputs/apk/debug/app-debug.apk' -print -quit)"
-          if [[ -z "$apk" ]]; then
-            echo "Build completed, but app-debug.apk was not found." >&2
-            exit 1
-          fi
-
-          mkdir -p "$GITHUB_WORKSPACE/artifact"
-          cp "$apk" "$GITHUB_WORKSPACE/artifact/app-debug.apk"
+          unzip -q *.zip -d android-project
+          cd android-project/DeadzoneExtractionAndroid
+          gradle assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: artifact/app-debug.apk
-          if-no-files-found: error
+          path: android-project/DeadzoneExtractionAndroid/app/build/outputs/apk/debug/app-debug.apk
+          
