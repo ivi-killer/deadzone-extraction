@@ -1,33 +1,62 @@
-- name: Set up Gradle
-  uses: gradle/actions/setup-gradle@v4
-  with:
-    gradle-version: '8.9'
+name: Android build
 
-- name: Extract and build APK
-  shell: bash
-  run: |
-    set -euo pipefail
-    rm -rf android-project
-    mkdir -p android-project
-    unzip -q deadzone-extraction-v1-6.zip -d android-project
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
-    project_dir="$(find android-project -type f -name gradlew -printf '%h\n' -quit)"
+permissions:
+  contents: read
 
-    if [[ -z "$project_dir" ]]; then
-      echo "No se encontró el Gradle Wrapper dentro del ZIP."
-      find android-project -maxdepth 4 -type f
-      exit 1
-    fi
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    cd "$project_dir"
-    chmod +x gradlew
-    ./gradlew --no-daemon assembleDebug
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-- name: Upload debug APK
-  uses: actions/upload-artifact@v4
-  with:
-    name: app-debug-v1.6
-    path: |
-      android-project/**/build/outputs/apk/debug/*.apk
-      android-project/**/build/outputs/apk/**/*.apk
-    if-no-files-found: error
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project and build APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p android-project
+          unzip -q deadzone-extraction-v1-6.zip -d android-project
+
+          project_dir="$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' -quit)"
+          if [[ -z "$project_dir" ]]; then
+            echo "No se encontró settings.gradle dentro del ZIP."
+            find android-project -maxdepth 4 -type f
+            exit 1
+          fi
+
+          cd "$project_dir"
+          gradle --no-daemon assembleDebug
+
+          apk="$(find . -type f -path '*/build/outputs/apk/debug/app-debug.apk' -print -quit)"
+          if [[ -z "$apk" ]]; then
+            echo "La compilación terminó, pero no se encontró app-debug.apk."
+            exit 1
+          fi
+
+          mkdir -p "$GITHUB_WORKSPACE/artifact"
+          cp "$apk" "$GITHUB_WORKSPACE/artifact/app-debug.apk"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-v1.6
+          path: artifact/app-debug.apk
+          if-no-files-found: error
