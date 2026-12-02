@@ -1,40 +1,33 @@
-name: Android build
+- name: Set up Gradle
+  uses: gradle/actions/setup-gradle@v4
+  with:
+    gradle-version: '8.9'
 
-on:
-  push:
-  workflow_dispatch:
+- name: Extract and build APK
+  shell: bash
+  run: |
+    set -euo pipefail
+    rm -rf android-project
+    mkdir -p android-project
+    unzip -q deadzone-extraction-v1-6.zip -d android-project
 
-permissions:
-  contents: read
+    project_dir="$(find android-project -type f -name gradlew -printf '%h\n' -quit)"
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    if [[ -z "$project_dir" ]]; then
+      echo "No se encontró el Gradle Wrapper dentro del ZIP."
+      find android-project -maxdepth 4 -type f
+      exit 1
+    fi
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+    cd "$project_dir"
+    chmod +x gradlew
+    ./gradlew --no-daemon assembleDebug
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract and Build APK
-        shell: bash
-        run: |
-          unzip -q *.zip -d android-project
-          cd android-project/deadzone-extraction-v1-6.zip
-          gradle assembleDebug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: android-project/DeadzoneExtractionAndroid/app/build/outputs/apk/debug/app-debug.apk
-          
+- name: Upload debug APK
+  uses: actions/upload-artifact@v4
+  with:
+    name: app-debug-v1.6
+    path: |
+      android-project/**/build/outputs/apk/debug/*.apk
+      android-project/**/build/outputs/apk/**/*.apk
+    if-no-files-found: error
