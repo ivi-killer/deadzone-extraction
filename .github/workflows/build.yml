@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           unzip -q *.zip -d android-project
-          cd android-project/DeadzoneExtractionAndroid
+          cd android-project/deadzone-extraction-v1-6.zip
           gradle assembleDebug
 
       - name: Upload debug APK
