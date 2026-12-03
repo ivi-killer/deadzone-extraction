@@ -46,6 +46,15 @@ jobs:
             exit 1
           fi
 
+          # Activar AndroidX en la configuración extraída, sin modificar el ZIP original.
+          gradle_properties="$project_dir/gradle.properties"
+          touch "$gradle_properties"
+          if grep -q '^android.useAndroidX=' "$gradle_properties"; then
+            sed -i 's/^android.useAndroidX=.*/android.useAndroidX=true/' "$gradle_properties"
+          else
+            printf '\nandroid.useAndroidX=true\n' >> "$gradle_properties"
+          fi
+
           cd "$project_dir"
           gradle --no-daemon assembleDebug
 
