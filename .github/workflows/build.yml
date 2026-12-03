@@ -43,6 +43,16 @@ jobs:
             exit 1
           fi
 
+          echo "=== AUTH.JS Y CONFIGURACION FIREBASE ==="
+          find original-project -type f \( -name 'auth.js' -o -name 'firebase*.json' -o -name 'google-services.json' -o -name 'package.json' \) -print
+          while IFS= read -r file; do
+            echo "--- $file ---"
+            sed -n '1,280p' "$file"
+          done < <(find original-project -type f \( -name 'auth.js' -o -name 'firebase*.json' -o -name 'google-services.json' -o -name 'package.json' \) | sort)
+          echo "=== CONFIGURACION ANDROID ==="
+          find "$project_dir/app/src/main" -type f \( -name 'MainActivity.java' -o -name 'MainActivity.kt' -o -name 'AndroidManifest.xml' \) -print -exec sed -n '1,300p' {} \;
+          find "$project_dir" -maxdepth 3 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'gradle.properties' \) -print -exec sed -n '1,220p' {} \;
+
           # Incluir el juego web completo en la ruta que WebViewAssetLoader sirve como /assets/.
           assets_dir="$project_dir/app/src/main/assets"
           mkdir -p "$assets_dir"
