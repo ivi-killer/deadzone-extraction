@@ -35,7 +35,7 @@ jobs:
           mkdir -p android-project
           unzip -q DeadzoneExtraction_GitHub_Android_Setup.zip -d android-project
 
-          project_dir="$(find android-project -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -printf '%h\\n' -quit)"
+          project_dir="$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' -quit)"
           if [[ -z "$project_dir" ]]; then
             echo "No se encontró settings.gradle dentro del ZIP."
             find android-project -maxdepth 4 -type f
@@ -48,7 +48,7 @@ jobs:
           if grep -q '^android.useAndroidX=' "$gradle_properties"; then
             sed -i 's/^android.useAndroidX=.*/android.useAndroidX=true/' "$gradle_properties"
           else
-            printf '\\nandroid.useAndroidX=true\\n' >> "$gradle_properties"
+            printf '\nandroid.useAndroidX=true\n' >> "$gradle_properties"
           fi
 
           cd "$project_dir"
