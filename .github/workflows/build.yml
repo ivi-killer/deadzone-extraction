@@ -35,6 +35,15 @@ jobs:
           mkdir -p android-project
           unzip -q DeadzoneExtraction_GitHub_Android_Setup.zip -d android-project
 
+          echo "=== ARCHIVO ORIGINAL DEL JUEGO ==="
+          unzip -Z1 "deadzone-extraction-3-dic-2026-11-54-08-a-m.zip" | sed -n '1,240p'
+          mkdir -p original-project
+          unzip -q "deadzone-extraction-3-dic-2026-11-54-08-a-m.zip" -d original-project
+          echo "=== ENTRYPOINTS WEB DEL PROYECTO ORIGINAL ==="
+          find original-project -type f \( -name index.html -o -name '*.js' -o -name '*.css' -o -name 'manifest.json' \) | sort | sed -n '1,240p'
+          echo "=== INDEX.HTML EN EL PROYECTO ORIGINAL ==="
+          find original-project -type f -name index.html -print -exec sed -n '1,240p' {} \;
+
           project_dir="$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' -quit)"
           if [[ -z "$project_dir" ]]; then
             echo "No se encontró settings.gradle dentro del ZIP."
