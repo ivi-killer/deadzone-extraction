@@ -42,6 +42,13 @@ jobs:
             exit 1
           fi
 
+          echo "=== ESTRUCTURA DE ARCHIVOS ANDROID ==="
+          find "$project_dir" -maxdepth 6 -type f | sort
+          echo "=== ARCHIVOS WEB EN ASSETS ==="
+          find "$project_dir/app/src/main/assets" -maxdepth 5 -type f 2>/dev/null | sort || true
+          echo "=== CONFIGURACION MAINACTIVITY ==="
+          find "$project_dir/app/src/main" -type f \( -name 'MainActivity.java' -o -name 'MainActivity.kt' \) -print -exec sed -n '1,240p' {} \;
+
           # Activar AndroidX durante la compilación sin modificar el ZIP original.
           gradle_properties="$project_dir/gradle.properties"
           touch "$gradle_properties"
