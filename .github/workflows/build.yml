@@ -29,6 +29,12 @@ jobs:
 
       - name: Extract game ZIP and build APK
         shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || '' }}
         run: |
           set -euo pipefail
 
@@ -45,6 +51,7 @@ jobs:
           test -s "$project_dir/settings.gradle.kts"
           test -s "$project_dir/app/src/main/AndroidManifest.xml"
           test -s "$project_dir/app/google-services.json"
+          test -s "$project_dir/app/build.gradle.kts"
           grep -q 'applicationId = "com.deadzone.extraction"' "$project_dir/app/build.gradle.kts"
 
           # Empaquetar los archivos web en la raíz de los assets de Android.
@@ -67,20 +74,65 @@ jobs:
           echo "Total: $(find "$assets_dir" -type f | wc -l)"
 
           cd "$project_dir"
-          gradle --no-daemon --stacktrace assembleDebug
 
-          apk="$(find app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
-          if [[ -z "$apk" ]]; then
-            echo "La compilación terminó, pero no se encontró el APK debug."
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            # Las compilaciones normales usan siempre el keystore fijo de GitHub Secrets.
+            test -n "${ANDROID_KEYSTORE_PASSWORD:-}"
+            test -n "${ANDROID_KEY_ALIAS:-}"
+            test -n "${ANDROID_KEY_PASSWORD:-}"
+
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/mi-firma.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            chmod 600 "$ANDROID_KEYSTORE_PATH"
+            test -s "$ANDROID_KEYSTORE_PATH"
+
+            # El proyecto debe contener la configuración de firma preparada para estas variables.
+            if ! grep -q 'ANDROID_KEYSTORE_PATH' app/build.gradle.kts; then
+              echo "ERROR: app/build.gradle.kts no contiene la configuración de firma por ANDROID_KEYSTORE_PATH."
+              exit 1
+            fi
+
+            echo "=== COMPILACIÓN RELEASE FIRMADA ==="
+            gradle --no-daemon --stacktrace assembleRelease
+
+            apk="$(find app/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
+            if [[ -z "$apk" ]]; then
+              echo "La compilación terminó, pero no se encontró el APK release."
+              exit 1
+            fi
+
+            # Verificar que el APK usa exactamente el certificado registrado en Firebase.
+            apksigner="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+            if [[ -z "$apksigner" ]]; then
+              echo "ERROR: no se encontró apksigner para verificar la firma."
+              exit 1
+            fi
+            "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
+            grep -Fqi 'A0:3C:B1:34:27:D0:9C:7E:38:7F:D2:5F:51:CD:40:69:EE:DF:89:8A' "$RUNNER_TEMP/apk-signature.txt"
+
+          else
+            # GitHub no entrega secretos a PRs procedentes de forks. Esos PRs solo compilan Debug.
+            if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$PR_HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then
+              echo "PR externo: compilando APK Debug sin secretos."
+              gradle --no-daemon --stacktrace assembleDebug
+              apk="$(find app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+            else
+              echo "ERROR: faltan los secretos de firma. Revisa Repository secrets."
+              exit 1
+            fi
+          fi
+
+          if [[ -z "${apk:-}" ]]; then
+            echo "La compilación terminó, pero no se encontró ningún APK."
             exit 1
           fi
 
           mkdir -p "$GITHUB_WORKSPACE/artifact"
-          cp "$apk" "$GITHUB_WORKSPACE/artifact/Deadzone-Extraction-debug.apk"
+          cp "$apk" "$GITHUB_WORKSPACE/artifact/Deadzone-Extraction.apk"
 
-      - name: Upload debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: deadzone-extraction-android
-          path: artifact/Deadzone-Extraction-debug.apk
+          path: artifact/Deadzone-Extraction.apk
           if-no-files-found: error
