@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          source_zip="deadzone-extraction-4-dic-2026-11-56-24-p-m.zip"
+          source_zip="deadzone-extraction-5-dic-2026-1-21-04-p-m.zip"
           test -s "$source_zip"
 
           mkdir -p game-source
