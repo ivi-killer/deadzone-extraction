@@ -27,60 +27,60 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project and build APK
+      - name: Extract game ZIP and build APK
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p android-project original-project
-          unzip -q DeadzoneExtraction_GitHub_Android_Setup.zip -d android-project
-          unzip -q "deadzone-extraction-3-dic-2026-11-54-08-a-m.zip" -d original-project
+          source_zip="deadzone-extraction-4-dic-2026-11-56-24-p-m.zip"
+          test -s "$source_zip"
 
-          project_dir="$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' -quit)"
-          if [[ -z "$project_dir" ]]; then
-            echo "No se encontró settings.gradle dentro del ZIP Android."
-            find android-project -maxdepth 4 -type f
-            exit 1
-          fi
+          mkdir -p game-source
+          unzip -q "$source_zip" -d game-source
 
-          # Incluir el juego web completo en la ruta que WebViewAssetLoader sirve como /assets/.
+          source_dir="$GITHUB_WORKSPACE/game-source"
+          project_dir="$source_dir/android"
           assets_dir="$project_dir/app/src/main/assets"
-          mkdir -p "$assets_dir"
-          cp -a original-project/. "$assets_dir/"
 
-          # Validar los archivos esenciales antes de compilar.
+          test -s "$project_dir/settings.gradle.kts"
+          test -s "$project_dir/app/src/main/AndroidManifest.xml"
+          test -s "$project_dir/app/google-services.json"
+          grep -q 'applicationId = "com.deadzone.extraction"' "$project_dir/app/build.gradle.kts"
+
+          # Empaquetar los archivos web en la raíz de los assets de Android.
+          mkdir -p "$assets_dir"
+          cp -a "$source_dir/index.html" "$source_dir/js" "$source_dir/styles.css" "$source_dir/public" "$assets_dir/"
+
+          # Verificar la entrada del juego y los recursos de audio usados por AudioEngine.
           test -s "$assets_dir/index.html"
           test -s "$assets_dir/js/main.js"
-          test -s "$assets_dir/styles.css"
+          test -s "$assets_dir/js/audio.js"
+          test -s "$assets_dir/public/assets/sfx/glock.mp3"
+          test -s "$assets_dir/public/assets/sfx/ambient-wind.mp3"
+          test -s "$assets_dir/public/assets/sfx/menu-music.mp3"
 
+          echo "=== PAQUETE ANDROID ==="
+          grep -E 'namespace|applicationId|versionCode|versionName' "$project_dir/app/build.gradle.kts"
+          echo "=== RECURSOS DE AUDIO ==="
+          echo "Archivos MP3: $(find "$assets_dir/public/assets/sfx" -maxdepth 1 -type f -name '*.mp3' | wc -l)"
           echo "=== ARCHIVOS WEB EMPAQUETADOS ==="
-          find "$assets_dir" -maxdepth 3 -type f | sort | sed -n '1,240p'
-          echo "Total de archivos web: $(find "$assets_dir" -type f | wc -l)"
-
-          # Activar AndroidX durante la compilación sin modificar los ZIP originales.
-          gradle_properties="$project_dir/gradle.properties"
-          touch "$gradle_properties"
-          if grep -q '^android.useAndroidX=' "$gradle_properties"; then
-            sed -i 's/^android.useAndroidX=.*/android.useAndroidX=true/' "$gradle_properties"
-          else
-            printf '\nandroid.useAndroidX=true\n' >> "$gradle_properties"
-          fi
+          echo "Total: $(find "$assets_dir" -type f | wc -l)"
 
           cd "$project_dir"
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon --stacktrace assembleDebug
 
-          apk="$(find . -type f -path '*/build/outputs/apk/debug/app-debug.apk' -print -quit)"
+          apk="$(find app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
           if [[ -z "$apk" ]]; then
-            echo "La compilación terminó, pero no se encontró app-debug.apk."
+            echo "La compilación terminó, pero no se encontró el APK debug."
             exit 1
           fi
 
           mkdir -p "$GITHUB_WORKSPACE/artifact"
-          cp "$apk" "$GITHUB_WORKSPACE/artifact/app-debug.apk"
+          cp "$apk" "$GITHUB_WORKSPACE/artifact/Deadzone-Extraction-debug.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-v1.6
-          path: artifact/app-debug.apk
+          name: deadzone-extraction-android
+          path: artifact/Deadzone-Extraction-debug.apk
           if-no-files-found: error
