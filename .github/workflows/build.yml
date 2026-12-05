@@ -108,7 +108,7 @@ jobs:
               exit 1
             fi
             "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
-            grep -Fqi 'A0:3C:B1:34:27:D0:9C:7E:38:7F:D2:5F:51:CD:40:69:EE:DF:89:8A' "$RUNNER_TEMP/apk-signature.txt"
+            grep -Fqi 'a03cb13427d09c7e387fd25f51cd4069eedf898a' "$RUNNER_TEMP/apk-signature.txt"
 
           else
             # GitHub no entrega secretos a PRs procedentes de forks. Esos PRs solo compilan Debug.
